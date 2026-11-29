@@ -17,7 +17,8 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 ZMK_EVENT_IMPL(zmk_aml_state_changed);
 
-static bool g_aml_enabled = true; // デフォルトは有効
+/* Stability test: hard-disable AML without removing behavior IDs or layers. */
+static const bool g_aml_enabled = false;
 
 struct aml_config {
     int16_t require_prior_idle_ms;
@@ -235,6 +236,9 @@ static int handle_state_changed_dispatcher(const struct device *dev, const zmk_e
     }
 
 static int handle_event_dispatcher(const zmk_event_t *eh) {
+    if (!g_aml_enabled) {
+        return ZMK_EV_EVENT_BUBBLE;
+    }
     DT_INST_FOREACH_STATUS_OKAY(DISPATCH_EVENT)
     return 0;
 }
@@ -367,33 +371,8 @@ bool zmk_aml_is_enabled(void) {
 }
 
 void zmk_aml_set_enabled(bool enabled) {
-    if (g_aml_enabled == enabled) {
-        return;
-    }
-    g_aml_enabled = enabled;
-    LOG_INF("AML state changed to %s", g_aml_enabled ? "ENABLED" : "DISABLED");
-
-#if !IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
-    if (!g_aml_enabled) {
-        const struct device *dev = DEVICE_DT_INST_GET(0);
-        if (dev) {
-            struct aml_data *data = (struct aml_data *)dev->data;
-            k_mutex_lock(&data->lock, K_FOREVER);
-            if (data->state.is_active) {
-                update_layer_state(&data->state, false);
-                k_work_cancel_delayable(&layer_disable_works[data->state.toggle_layer]);
-            }
-            k_mutex_unlock(&data->lock);
-        }
-    }
-
-#if IS_ENABLED(CONFIG_SETTINGS)
-    uint8_t val = g_aml_enabled ? 1 : 0;
-    settings_save_one("aml/enabled", &val, sizeof(val));
-#endif
-#endif
-
-    raise_zmk_aml_state_changed((struct zmk_aml_state_changed){.enabled = g_aml_enabled});
+    /* Keep persisted Studio bindings compatible, but do not enable AML. */
+    ARG_UNUSED(enabled);
 }
 
 void zmk_aml_toggle(void) {
@@ -409,9 +388,9 @@ static int aml_settings_set(const char *name, size_t len,
             uint8_t val;
             int ret = read_cb(cb_arg, &val, sizeof(val));
             if (ret >= 0) {
-                g_aml_enabled = (val != 0);
-                LOG_INF("Loaded saved AML state: %s", g_aml_enabled ? "ENABLED" : "DISABLED");
-                raise_zmk_aml_state_changed((struct zmk_aml_state_changed){.enabled = g_aml_enabled});
+                /* Ignore old saved ON values in this hard-disabled build. */
+                LOG_INF("AML hard disabled (saved state ignored)");
+                raise_zmk_aml_state_changed((struct zmk_aml_state_changed){.enabled = false});
             }
         }
         return 0;

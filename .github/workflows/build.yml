@@ -67,15 +67,30 @@ jobs:
       - name: Build OLED dongle only
         run: |
           west build -s zmk/app -d build -b 'xiao_ble//zmk' -S studio-rpc-usb-uart -- -DZMK_CONFIG="$GITHUB_WORKSPACE/config" '-DSHIELD=mtk64_DONGLE rgbled_adapter dongle_display' -DCONFIG_ZMK_STUDIO=y
+      - name: Build left and right peripherals
+        run: |
+          west build -s zmk/app -d build-left -b 'xiao_ble//zmk' -- -DZMK_CONFIG="$GITHUB_WORKSPACE/config" '-DSHIELD=mtk64_L rgbled_adapter' -DCONFIG_ZMK_SPLIT_ROLE_CENTRAL=n -DCONFIG_ZMK_BLE=n -DCONFIG_ZMK_SPLIT_BLE=n -DCONFIG_ZMK_SPLIT_ESB=y -DCONFIG_ZMK_SPLIT_ESB_PERIPHERAL_ID=1
+          west build -s zmk/app -d build-right -b 'xiao_ble//zmk' -- -DZMK_CONFIG="$GITHUB_WORKSPACE/config" '-DSHIELD=mtk64_R rgbled_adapter' -DCONFIG_ZMK_SPLIT_ROLE_CENTRAL=n -DCONFIG_ZMK_BLE=n -DCONFIG_ZMK_SPLIT_BLE=n -DCONFIG_ZMK_SPLIT_ESB=y -DCONFIG_ZMK_SPLIT_ESB_PERIPHERAL_ID=2
+      - name: Verify effective stability configuration
+        run: |
+          grep -x 'CONFIG_ZMK_SPLIT_ESB_AUTO_HEAL_KEY_POS_MAX=75' build/zephyr/.config
+          grep -x 'CONFIG_ZMK_STUDIO=y' build/zephyr/.config
+          for d in build-left build-right; do
+            grep -x 'CONFIG_ZMK_SPLIT_ESB_PROTO_MSGQ_ITEMS=64' "$d/zephyr/.config"
+            grep -x 'CONFIG_ZMK_SPLIT_ESB_EVENT_BUFFER_ITEMS=64' "$d/zephyr/.config"
+            grep -x 'CONFIG_ZMK_SPLIT_ESB_RETRY_KEY_POSITION=8' "$d/zephyr/.config"
+          done
       - name: Prepare firmware
         run: |
           mkdir -p firmware
-          cp build/zephyr/zmk.uf2 firmware/mtk64_DONGLE_display_MB1_release_fix.uf2
-      - name: Upload patched OLED firmware without publishing
+          cp build/zephyr/zmk.uf2 firmware/mtk64_DONGLE_display_stability.uf2
+          cp build-left/zephyr/zmk.uf2 firmware/mtk64_L_dongle_stability.uf2
+          cp build-right/zephyr/zmk.uf2 firmware/mtk64_R_dongle_stability.uf2
+      - name: Upload stability firmware without publishing
         uses: actions/upload-artifact@v4
         with:
-          name: mb1-release-fix-dongle
-          path: firmware/mtk64_DONGLE_display_MB1_release_fix.uf2
+          name: mtk64-rev4-stability
+          path: firmware/*.uf2
 
   publish:
     runs-on: ubuntu-latest

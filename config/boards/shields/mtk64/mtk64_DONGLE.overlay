@@ -21,7 +21,7 @@
         compatible = "zmk,input-listener";
         status = "okay";
         device = <&trackball_split>;
-        input-processors = <&zip_zxy>, <&zip_aml 6 5000>;
+        input-processors = <&zip_zxy>;
 
         snipe {
             layers = <1>;
