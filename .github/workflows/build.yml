@@ -78,18 +78,18 @@ jobs:
           for d in build-left build-right; do
             grep -x 'CONFIG_ZMK_SPLIT_ESB_PROTO_MSGQ_ITEMS=64' "$d/zephyr/.config"
             grep -x 'CONFIG_ZMK_SPLIT_ESB_EVENT_BUFFER_ITEMS=64' "$d/zephyr/.config"
-            grep -x 'CONFIG_ZMK_SPLIT_ESB_RETRY_KEY_POSITION=8' "$d/zephyr/.config"
+            grep -x 'CONFIG_ZMK_SPLIT_ESB_RETRY_KEY_POSITION=0' "$d/zephyr/.config"
           done
       - name: Prepare firmware
         run: |
           mkdir -p firmware
-          cp build/zephyr/zmk.uf2 firmware/mtk64_DONGLE_display_stability.uf2
-          cp build-left/zephyr/zmk.uf2 firmware/mtk64_L_dongle_stability.uf2
-          cp build-right/zephyr/zmk.uf2 firmware/mtk64_R_dongle_stability.uf2
+          cp build/zephyr/zmk.uf2 firmware/mtk64_DONGLE_display_key_order_test.uf2
+          cp build-left/zephyr/zmk.uf2 firmware/mtk64_L_dongle_key_order_test.uf2
+          cp build-right/zephyr/zmk.uf2 firmware/mtk64_R_dongle_key_order_test.uf2
       - name: Upload stability firmware without publishing
         uses: actions/upload-artifact@v4
         with:
-          name: mtk64-rev4-stability
+          name: mtk64-rev4-key-order-test
           path: firmware/*.uf2
 
   publish:
